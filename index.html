@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risco de Falha de Extubação - UTI</title>
+<style>
+:root{
+  --primary:#5D5CDE;--on-primary:#fff;
+  --bg:#f4f5f9;--text:#1f2430;--muted:#596070;--card:#fff;--border:#d5d9e3;--input:#f7f8fb;
+  --ok:#1e8e3e;--warn:#b86e00;--orange:#d9480f;--bad:#c62828;--info:#0e7490;
+  --ok-bg:rgba(30,142,62,.15);--warn-bg:rgba(199,119,0,.16);--orange-bg:rgba(217,72,15,.15);--bad-bg:rgba(198,40,40,.15);--info-bg:rgba(14,116,144,.13);--gray-bg:rgba(100,110,130,.16);
+}
+@media (prefers-color-scheme:dark){
+  :root{--primary:#8b8af0;--on-primary:#14151a;
+    --bg:#14151a;--text:#eceef3;--muted:#a3a9b8;--card:#1f2128;--border:#3a3e4a;--input:#2a2d36;
+    --ok:#5cc277;--warn:#f0a43c;--orange:#ff9a62;--bad:#ff7b72;--info:#4fc3d9;}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;padding:1rem;background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.45;overflow-wrap:anywhere}
+body.noscroll{overflow:hidden}
+.container{max-width:1000px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 .6rem;color:var(--primary)}
+h2{font-size:1.15rem;margin:0 0 .9rem}
+h3{font-size:1rem;margin:1.1rem 0 .5rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:.6rem;padding:1.1rem;margin-bottom:1.1rem;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1rem}
+.grid>*{min-width:0}
+label,.lbl{display:block;font-weight:500;margin-bottom:.3rem;font-size:.92rem}
+.req{color:var(--bad)}
+input[type=text],input[type=number],input[type=date],input[type=search],select{width:100%;padding:.6rem;font-size:1rem;border:1px solid var(--border);border-radius:.35rem;background:var(--input);color:var(--text);font-family:inherit}
+input:focus,select:focus,button:focus-visible,.tab:focus-visible,.modal-box:focus{outline:2px solid var(--primary);outline-offset:1px}
+[aria-invalid=true]{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(198,40,40,.22)}
+fieldset{border:1px solid var(--border);border-radius:.5rem;margin:0 0 1rem;padding:.7rem .9rem;min-width:0}
+legend{font-weight:600;font-size:.92rem;padding:0 .35rem}
+.opt{display:flex;align-items:flex-start;gap:.5rem;margin:.35rem 0}
+.opt input{width:1.1rem;height:1.1rem;flex:none;margin:.15rem 0 0}
+.opt label{margin:0;font-weight:400;font-size:1rem}
+.opts2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.1rem .75rem}
+.err{color:var(--bad);font-size:.84rem;min-height:1em;margin-top:.15rem}
+.hint{color:var(--muted);font-size:.84rem;margin-top:.15rem}
+.small{font-size:.85rem;color:var(--muted)}
+.btn{padding:.65rem 1rem;border:1px solid transparent;border-radius:.35rem;font-size:.98rem;font-weight:500;cursor:pointer;background:var(--primary);color:var(--on-primary);font-family:inherit;text-align:center}
+.btn:hover{filter:brightness(.93)}
+.btn.sec{background:transparent;color:var(--text);border-color:var(--border)}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.bad{background:var(--bad);color:#fff}
+.btn.sm{padding:.3rem .6rem;font-size:.85rem}
+.btn-row{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.9rem}
+.tabs{display:flex;gap:.25rem;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:1rem}
+.tab{padding:.7rem 1rem;border:none;background:none;color:var(--muted);font-size:.97rem;font-weight:500;white-space:nowrap;border-bottom:3px solid transparent;cursor:pointer;font-family:inherit}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.count{display:inline-block;min-width:1.4rem;padding:0 .4rem;border-radius:1rem;background:var(--gray-bg);font-size:.78rem;text-align:center}
+.panel{display:none}.panel.active{display:block}
+.hidden{display:none!important}
+.alert{padding:.75rem .9rem;border-radius:.4rem;margin:.6rem 0;border-left:4px solid var(--info);background:var(--info-bg);font-size:.92rem}
+.alert.warn{border-color:var(--warn);background:var(--warn-bg)}
+.alert.bad{border-color:var(--bad);background:var(--bad-bg)}
+.alert ul{margin:.3rem 0 0 1.1rem;padding:0}
+.scorebox{display:flex;flex-wrap:wrap;gap:.5rem 1rem;justify-content:space-between;align-items:center;padding:.9rem;background:var(--input);border:1px solid var(--border);border-radius:.5rem;margin:.5rem 0 1rem}
+.scorebox .num{font-size:1.9rem;font-weight:700;line-height:1}
+.pill{display:inline-block;padding:.12rem .55rem;border-radius:1rem;font-size:.78rem;font-weight:600;white-space:nowrap}
+.pill.big{font-size:1rem;padding:.3rem .9rem}
+.pill.low{background:var(--ok-bg);color:var(--ok)}.pill.mod{background:var(--warn-bg);color:var(--warn)}
+.pill.high{background:var(--orange-bg);color:var(--orange)}.pill.vhigh{background:var(--bad-bg);color:var(--bad)}
+.pill.gray{background:var(--gray-bg);color:var(--muted)}.pill.red{background:var(--bad-bg);color:var(--bad)}.pill.green{background:var(--ok-bg);color:var(--ok)}
+.chip{display:inline-block;border:1px solid var(--primary);color:var(--primary);background:transparent;border-radius:.8rem;padding:0 .45rem;margin-left:.25rem;font-size:.75rem;font-weight:600;cursor:pointer;font-family:inherit}
+.chip:hover{background:var(--primary);color:var(--on-primary)}
+.toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;margin-bottom:.8rem}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:.55rem .6rem;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+td.nw,th.nw{white-space:nowrap}
+table.data{min-width:700px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;margin-bottom:1rem}
+.kpi{background:var(--input);border:1px solid var(--border);border-radius:.5rem;padding:.75rem}
+.kpi .v{font-size:1.5rem;font-weight:700;line-height:1.15}
+.kpi .l{font-size:.8rem;color:var(--muted)}
+.barrow{display:grid;grid-template-columns:130px 1fr 90px;gap:.5rem;align-items:center;margin:.3rem 0;font-size:.9rem}
+.bar{background:var(--gray-bg);border-radius:.3rem;height:.8rem;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--primary)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:1rem;overflow-y:auto}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:.6rem;max-width:720px;width:100%;padding:1.1rem;margin:auto}
+.modal-head{display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start;margin-bottom:.6rem}
+.x{border:none;background:none;color:var(--muted);font-size:1.6rem;line-height:1;cursor:pointer;padding:0 .3rem}
+.ref{border:1px solid var(--border);border-radius:.5rem;padding:.8rem;margin-bottom:.7rem;background:var(--input)}
+.ref.flash{outline:3px solid var(--primary)}
+.ref h4{margin:0 0 .3rem;font-size:.95rem}
+.ref p{margin:.25rem 0;font-size:.88rem}
+.rec{border-left:4px solid var(--primary);padding:.4rem .8rem;margin:.5rem 0;background:var(--input);border-radius:0 .4rem .4rem 0;font-size:.93rem}
+.rec .tag{font-size:.74rem;color:var(--muted);font-weight:600}
+#toast{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);max-width:92vw;background:var(--text);color:var(--bg);padding:.65rem 1rem;border-radius:.5rem;z-index:80;font-size:.93rem;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#toast.bad{background:var(--bad);color:#fff}
+@media (max-width:640px){
+  body{padding:.5rem}.card{padding:.9rem}
+  .grid{grid-template-columns:1fr}.opts2{grid-template-columns:1fr}
+  .btn{width:100%}.btn.sm{width:auto}.btn-row{flex-direction:column}
+  .barrow{grid-template-columns:90px 1fr 70px}
+  .modal{padding:.4rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Risco de Falha de Extubação</h1>
+  <div id="avisoStorage" class="alert bad hidden" role="alert"></div>
+  <div class="alert">Ferramenta de apoio à decisão, <strong>não substitui o julgamento clínico</strong>. Os critérios foram reconstruídos a partir de estudos publicados (aba <em>Estudos</em>), sem validação local. Os dados ficam <strong>somente neste navegador</strong>; registre apenas o número do registro hospitalar, nunca o nome. Faça backup periódico.</div>
+
+  <nav class="tabs" role="tablist" aria-label="Seções">
+    <button type="button" class="tab active" role="tab" data-tab="avaliacao" aria-selected="true">Avaliação</button>
+    <button type="button" class="tab" role="tab" data-tab="pacientes" aria-selected="false">Pacientes <span class="count" id="contPac">0</span></button>
+    <button type="button" class="tab" role="tab" data-tab="painel" aria-selected="false">Painel</button>
+    <button type="button" class="tab" role="tab" data-tab="estudos" aria-selected="false">Estudos</button>
+  </nav>
+
+  <!-- ===== AVALIAÇÃO ===== -->
+  <section id="tab-avaliacao" class="panel active" role="tabpanel">
+    <div class="card">
+      <h2 id="formTitulo">Dados do paciente</h2>
+      <div id="editBanner" class="alert warn hidden"></div>
+      <form id="extForm" novalidate autocomplete="off">
+        <fieldset id="fs_sbt">
+          <legend>Teste de respiração espontânea (SBT) aprovado? <span class="req">*</span></legend>
+          <div class="opt"><input type="radio" id="sbt_sim" name="sbt" value="sim"><label for="sbt_sim">Sim, aprovado</label></div>
+          <div class="opt"><input type="radio" id="sbt_nao" name="sbt" value="nao"><label for="sbt_nao">Não aprovado ou com sinais de desconforto respiratório</label></div>
+          <div class="err" id="err_sbt"></div>
+        </fieldset>
+
+        <div class="grid">
+          <div><label for="idade">Idade (anos) <span class="req">*</span></label><input type="number" id="idade" inputmode="numeric" step="1"><div class="hint">Fator se &gt; 65</div><div class="err" id="err_idade"></div></div>
+          <div><label for="imc">IMC (kg/m²) <span class="req">*</span></label><input type="number" id="imc" inputmode="decimal" step="any"><div class="hint">Fator se &gt; 30</div><div class="err" id="err_imc"></div></div>
+          <div><label for="apache">APACHE II no dia da extubação <span class="req">*</span></label><input type="number" id="apache" inputmode="numeric" step="1"><div class="hint">Fator se &gt; 12</div><div class="err" id="err_apache"></div></div>
+          <div><label for="diasVM">Dias de ventilação mecânica <span class="req">*</span></label><input type="number" id="diasVM" inputmode="decimal" step="any"><div class="hint">Fator se &gt; 7 dias</div><div class="err" id="err_diasVM"></div></div>
+          <div><label for="falhasSBT">Falhas de SBT nesta ventilação <span class="req">*</span></label><input type="number" id="falhasSBT" inputmode="numeric" step="1"><div class="hint">Fator se ≥ 2 (informe 0 se nenhuma)</div><div class="err" id="err_falhasSBT"></div></div>
+          <div><label for="comorb">Número de comorbidades <span class="req">*</span></label><input type="number" id="comorb" inputmode="numeric" step="1"><div class="hint">Fator se ≥ 2 (informe 0 se nenhuma)</div><div class="err" id="err_comorb"></div></div>
+        </div>
+
+        <fieldset>
+          <legend>Condições presentes (marque as que existirem)</legend>
+          <div class="opts2">
+            <div class="opt"><input type="checkbox" id="cb_ic"><label for="cb_ic">Insuficiência cardíaca como causa da VM ou cardiopatia crônica</label></div>
+            <div class="opt"><input type="checkbox" id="cb_pneumo"><label for="cb_pneumo">DPOC moderada a grave ou pneumopatia crônica</label></div>
+            <div class="opt"><input type="checkbox" id="cb_secrecao"><label for="cb_secrecao">Tosse fraca ou manejo inadequado de secreções</label></div>
+            <div class="opt"><input type="checkbox" id="cb_via"><label for="cb_via">Problema de permeabilidade da via aérea (estridor, teste de vazamento do cuff alterado)</label></div>
+          </div>
+        </fieldset>
+
+        <div class="grid">
+          <div><label for="paco2">PaCO₂ ao final do SBT (mmHg)</label><input type="number" id="paco2" inputmode="decimal" step="any"><div class="hint">Opcional. &gt; 45 mmHg é tratado como hipercapnia (corte da ferramenta). Se em branco, a hipercapnia não é avaliada.</div><div class="err" id="err_paco2"></div></div>
+        </div>
+
+        <div id="resultado" aria-live="polite"></div>
+
+        <h3>Registrar este paciente (opcional)</h3>
+        <div class="grid">
+          <div><label for="registro">Registro hospitalar</label><input type="text" id="registro" maxlength="40"><div class="err" id="err_registro"></div></div>
+          <div><label for="dataExt">Data da extubação</label><input type="date" id="dataExt"><div class="err" id="err_dataExt"></div></div>
+        </div>
+        <div class="btn-row">
+          <button type="submit" class="btn" id="btnSalvar">Registrar paciente</button>
+          <button type="button" class="btn sec" id="btnLimpar">Limpar formulário</button>
+          <button type="button" class="btn sec hidden" id="btnCancelarEdicao">Cancelar edição</button>
+        </div>
+        <p class="small">O cálculo funciona sem registrar. Registrar guarda o paciente neste navegador para acompanhar o desfecho (reintubação) e alimentar o painel.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== PACIENTES ===== -->
+  <section id="tab-pacientes" class="panel" role="tabpanel">
+    <div class="card">
+      <h2>Pacientes registrados</h2>
+      <div class="toolbar">
+        <input type="search" id="fBusca" placeholder="Buscar por registro" aria-label="Buscar">
+        <select id="fRisco" aria-label="Filtrar por risco"><option value="">Todos os riscos</option><option value="baixo">Baixo risco</option><option value="alto">Alto risco</option><option value="muito_alto">Muito alto risco</option></select>
+        <select id="fSuporte" aria-label="Filtrar por suporte"><option value="">Todos os suportes</option></select>
+        <select id="fDesfecho" aria-label="Filtrar por desfecho">
+          <option value="">Todos os desfechos</option>
+          <option value="reint_sim">Reintubados</option>
+          <option value="reint_pend">Desfecho pendente</option>
+        </select>
+        <select id="fOrdem" aria-label="Ordenar">
+          <option value="ext_desc">Extubação: mais recente</option>
+          <option value="ext_asc">Extubação: mais antiga</option>
+          <option value="n_desc">Mais fatores</option>
+          <option value="registro">Registro (A-Z)</option>
+        </select>
+      </div>
+      <div class="small" id="resumoLista"></div>
+      <div class="tw">
+        <table class="data">
+          <thead><tr><th>Registro</th><th>Extubação</th><th>Risco</th><th>Fatores</th><th>Suporte usado</th><th>Reintubação</th><th></th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Dados: exportar, importar e backup</h2>
+      <div class="btn-row" style="margin-top:0">
+        <button type="button" class="btn ok" id="btnCsv">Exportar CSV (Excel)</button>
+        <label class="btn sec" for="fileCsv" style="margin:0">Importar CSV</label><input type="file" id="fileCsv" accept=".csv,text/csv" class="hidden">
+        <button type="button" class="btn sec" id="btnJson">Backup completo (JSON)</button>
+        <label class="btn sec" for="fileJson" style="margin:0">Restaurar backup</label><input type="file" id="fileJson" accept=".json,application/json" class="hidden">
+        <button type="button" class="btn bad" id="btnApagar">Apagar todos os dados</button>
+      </div>
+      <p class="small">O CSV usa ponto e vírgula e codificação compatível com o Excel em português. Ao importar, o risco é recalculado pelas regras desta versão, e registros repetidos (mesmo registro e mesma data de extubação) são ignorados.</p>
+      <div id="importMsg" class="alert warn hidden"></div>
+    </div>
+  </section>
+
+  <!-- ===== PAINEL ===== -->
+  <section id="tab-painel" class="panel" role="tabpanel">
+    <div class="card">
+      <h2>Painel de acompanhamento</h2>
+      <div class="grid" style="margin-bottom:.5rem">
+        <div><label for="pDe">Extubação de</label><input type="date" id="pDe"></div>
+        <div><label for="pAte">até</label><input type="date" id="pAte"></div>
+      </div>
+      <div id="painelConteudo"></div>
+    </div>
+  </section>
+
+  <!-- ===== ESTUDOS ===== -->
+  <section id="tab-estudos" class="panel" role="tabpanel">
+    <div class="card">
+      <h2>Estudos usados na construção da ferramenta</h2>
+      <div class="alert warn"><strong>Importante:</strong> a ferramenta foi reconstruída a partir dos estudos abaixo, e <strong>não</strong> a partir do artigo de revisão "How to prevent postextubation respiratory failure" nem de sua Figura 1, que não foram acessados. Citações conferidas nos registros do PubMed em 23/12/2026, pelos resumos (não pelos textos completos). Os estudos usam definições de falha diferentes: reintubação em 72 h (R1, R2) ou em 7 dias (R3, R4).</div>
+      <input type="search" id="refBusca" placeholder="Buscar nos estudos (autor, tema, critério)" aria-label="Buscar nos estudos" style="margin-bottom:.8rem">
+      <div id="refLista"></div>
+    </div>
+    <div class="card">
+      <h2>Como cada critério foi definido</h2>
+      <div class="tw"><table id="tabCriterios"></table></div>
+    </div>
+    <div class="card">
+      <h2>Limitações</h2>
+      <ul class="small">
+        <li>Não há validação nesta UTI. O painel permite comparar a taxa de reintubação observada em cada faixa para avaliar se a classificação funciona aqui.</li>
+        <li>A divisão em baixo risco (nenhum fator), alto risco (1 a 3) e muito alto risco (4 ou mais) combina critérios de estudos diferentes, e a contagem de fatores não é um escore validado.</li>
+        <li>O corte de PaCO₂ &gt; 45 mmHg para hipercapnia é um ponto de corte operacional da ferramenta.</li>
+        <li>As recomendações de suporte (HFNC, VNI, VNI + HFNC) refletem o que os ensaios mostraram nas populações estudadas, e podem diferir da prática ou da disponibilidade local. A ferramenta não define parâmetros de VNI ou HFNC.</li>
+        <li>A revisão não é sistemática: pode haver estudos mais recentes não incluídos.</li>
+        <li>Os cortes de VM &gt; 7 dias e de 2 ou mais falhas de SBT são definições operacionais da ferramenta.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div id="detalhe" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detalheTitulo">
+  <div class="modal-box" id="detalheBox" tabindex="-1"></div>
+</div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= constantes ================= */
+var KEY='extubacao.v1';
+var SUPORTES={'':'—',o2:'Oxigênio convencional',hfnc:'HFNC',vni:'VNI',vni_hfnc:'VNI + HFNC'};
+var CLASSES={
+  baixo:{nome:'Baixo risco',cls:'low'},
+  alto:{nome:'Alto risco',cls:'high'},
+  muito_alto:{nome:'Muito alto risco',cls:'vhigh'}
+};
+var ORDEM_CLASSES=['baixo','alto','muito_alto'];
+
+var REFS=[
+ {id:'R1',cit:'Hernández G, et al. Effect of Postextubation High-Flow Nasal Cannula vs Noninvasive Ventilation on Reintubation and Postextubation Respiratory Failure in High-Risk Patients. JAMA 2016;316(15):1565-1574. PMID 27706464.',
+  pop:'604 adultos em 3 UTIs da Espanha, prontos para extubação programada, com ao menos 1 fator: idade > 65, APACHE II > 12 no dia da extubação, IMC > 30, manejo inadequado de secreções, desmame difícil ou prolongado, > 1 comorbidade, insuficiência cardíaca como causa da VM, DPOC moderada a grave, problema de via aérea ou VM prolongada. Falha: reintubação em 72 h.',
+  ach:'HFNC não foi inferior à VNI (reintubação 22,8% vs 19,1%). Há correções publicadas.',
+  uso:'Lista dos fatores de alto risco; HFNC como opção em alto risco.',ver:'resumo',url:'https://doi.org/10.1001/jama.2016.14194'},
+ {id:'R2',cit:'Hernández G, et al. Effect of Postextubation High-Flow Nasal Cannula vs Conventional Oxygen Therapy on Reintubation in Low-Risk Patients. JAMA 2016;315(13):1354-1361. PMID 26975498.',
+  pop:'527 adultos em 7 UTIs da Espanha, de baixo risco (< 65 anos, APACHE II < 12, IMC < 30, desmame simples, 0 ou 1 comorbidade, sem os demais fatores). Falha: reintubação em 72 h.',
+  ach:'HFNC reduziu a reintubação em relação ao oxigênio convencional (4,9% vs 12,2%).',
+  uso:'Suporte sugerido em baixo risco.',ver:'resumo',url:'https://doi.org/10.1001/jama.2016.2711'},
+ {id:'R3',cit:'Thille AW, et al. Effect of Postextubation High-Flow Nasal Oxygen With Noninvasive Ventilation vs High-Flow Nasal Oxygen Alone on Reintubation Among Patients at High Risk of Extubation Failure. JAMA 2019;322(15):1465-1475. PMID 31577036.',
+  pop:'641 pacientes em 30 UTIs da França, com > 65 anos ou doença cardíaca ou respiratória de base. Falha: reintubação em 7 dias.',
+  ach:'HFNC alternado com VNI reduziu a reintubação em relação a HFNC isolado (11,8% vs 18,2%). Há correção publicada.',
+  uso:'VNI + HFNC em alto risco.',ver:'resumo',url:'https://doi.org/10.1001/jama.2019.14901'},
+ {id:'R4',cit:'Hernández G, et al. Effect of postextubation noninvasive ventilation with active humidification vs high-flow nasal cannula on reintubation in patients at very high risk for extubation failure: a randomized trial. Intensive Care Med 2022;48(12):1751-1759. PMID 36400984.',
+  pop:'182 pacientes em 2 UTIs da Espanha com 4 ou mais fatores: os de R1 (com insuficiência cardíaca aguda como causa da VM) e hipercapnia ao fim do SBT. Falha: reintubação em 7 dias.',
+  ach:'VNI com umidificação ativa por 48 h foi superior ao HFNC (reintubação 23,3% vs 38,8%). Há correção publicada.',
+  uso:'Definição de muito alto risco (4 ou mais fatores), hipercapnia como fator e VNI nesse grupo.',ver:'resumo',url:'https://doi.org/10.1007/s00134-022-06919-3'},
+ {id:'R5',cit:'Rochwerg B, et al. Official ERS/ATS clinical practice guidelines: noninvasive ventilation for acute respiratory failure. Eur Respir J 2017;50(2):1602426. PMID 28860265.',
+  pop:'Diretriz sobre VNI na insuficiência respiratória aguda, incluindo o período pós-extubação.',
+  ach:'Sugere VNI para prevenir falha pós-extubação em alto risco, e não em baixo risco. O texto das recomendações não está no resumo do PubMed: confira no documento completo.',
+  uso:'Não indicar VNI profilática em baixo risco.',ver:'parcial',url:'https://doi.org/10.1183/13993003.02426-2016'},
+ {id:'R6',cit:'Zheng X, et al. Efficacy of preventive use of oxygen therapy after planned extubation in high-risk patients with extubation failure: a network meta-analysis. Front Med 2022;9:1026234. PMID 36314016.',
+  pop:'Metanálise em rede de 17 ensaios (2.813 pacientes) de alto risco.',
+  ach:'VNI, HFNC e VNI + HFNC reduziram a reintubação em relação ao oxigênio convencional. Os autores classificam VNI + HFNC como provavelmente a melhor, mas os OR do resumo não seguem a mesma ordem.',
+  uso:'Apoio ao suporte não invasivo em alto risco.',ver:'resumo',url:'https://doi.org/10.3389/fmed.2022.1026234'},
+ {id:'R7',cit:'Fernandez R, et al. High-flow nasal cannula to prevent postextubation respiratory failure in high-risk non-hypercapnic patients: a randomized multicenter trial. Ann Intensive Care 2017;7:47. PMID 28466461.',
+  pop:'155 pacientes de alto risco, não hipercápnicos, após SBT; HFNC ou oxigênio convencional por 24 h. Desfecho principal: falha respiratória em 72 h.',
+  ach:'Interrompido por baixo recrutamento; inconclusivo.',
+  uso:'Cautela sobre HFNC isolado em alto risco.',ver:'resumo',url:'https://doi.org/10.1186/s13613-017-0270-9'}
+];
+var CRITERIOS=[
+ ['Idade > 65 anos',['R1','R3','R4']],
+ ['Insuficiência cardíaca como causa da VM ou cardiopatia crônica',['R1','R3']],
+ ['DPOC moderada a grave ou pneumopatia crônica',['R1','R3']],
+ ['APACHE II > 12 no dia da extubação',['R1','R4']],
+ ['IMC > 30',['R1','R4']],
+ ['Tosse fraca ou manejo inadequado de secreções',['R1','R4']],
+ ['≥ 2 falhas de SBT (definição operacional de desmame prolongado)',['R1']],
+ ['≥ 2 comorbidades',['R1']],
+ ['Ventilação mecânica > 7 dias (corte operacional)',['R1']],
+ ['Problema de permeabilidade da via aérea',['R1']],
+ ['Baixo risco = nenhum fator; alto risco = 1 a 3; muito alto = ≥ 4',['R1','R2','R4']],
+ ['HFNC em baixo risco; sem VNI profilática',['R2','R5']],
+ ['HFNC ou VNI em alto risco; VNI + HFNC com maior desempenho',['R1','R3','R6','R7']],
+ ['Hipercapnia ao fim do SBT conta como fator (corte de 45 mmHg é da ferramenta)',['R4']]
+];
+var FATORES=[
+  {k:'idade',lbl:'Idade > 65 anos',refs:['R1','R3','R4'],f:function(p){return p.idade!=null&&p.idade>65;}},
+  {k:'ic',lbl:'Insuficiência cardíaca ou cardiopatia crônica',refs:['R1','R3'],f:function(p){return p.ic;}},
+  {k:'pneumo',lbl:'DPOC moderada a grave ou pneumopatia crônica',refs:['R1','R3'],f:function(p){return p.pneumo;}},
+  {k:'apache',lbl:'APACHE II > 12',refs:['R1','R4'],f:function(p){return p.apache!=null&&p.apache>12;}},
+  {k:'imc',lbl:'IMC > 30',refs:['R1','R4'],f:function(p){return p.imc!=null&&p.imc>30;}},
+  {k:'secrecao',lbl:'Tosse fraca ou manejo inadequado de secreções',refs:['R1','R4'],f:function(p){return p.secrecao;}},
+  {k:'falhas',lbl:'≥ 2 falhas de SBT',refs:['R1'],f:function(p){return p.falhasSBT!=null&&p.falhasSBT>=2;}},
+  {k:'comorb',lbl:'≥ 2 comorbidades',refs:['R1'],f:function(p){return p.comorb!=null&&p.comorb>=2;}},
+  {k:'vm',lbl:'Ventilação mecânica > 7 dias',refs:['R1'],f:function(p){return p.diasVM!=null&&p.diasVM>7;}},
+  {k:'via',lbl:'Problema de permeabilidade da via aérea',refs:['R1'],f:function(p){return p.via;}},
+  {k:'hiper',lbl:'Hipercapnia ao fim do SBT (PaCO₂ > 45 mmHg)',refs:['R4'],f:function(p){return p.paco2!=null&&p.paco2>45;}}
+];
+var OBRIGATORIOS=[['idade','idade'],['imc','IMC'],['apache','APACHE II'],['diasVM','dias de VM'],['falhasSBT','falhas de SBT'],['comorb','nº de comorbidades']];
+
+/* ================= utilitários ================= */
+function $(id){return document.getElementById(id);}
+function has(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pad(n){return String(n).padStart(2,'0');}
+function hoje(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function isoValid(s){
+  if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+  var a=s.split('-').map(Number),dt=new Date(Date.UTC(a[0],a[1]-1,a[2]));
+  return dt.getUTCFullYear()===a[0]&&dt.getUTCMonth()===a[1]-1&&dt.getUTCDate()===a[2];
+}
+function dayNum(s){var a=s.split('-').map(Number);return Math.floor(Date.UTC(a[0],a[1]-1,a[2])/86400000);}
+function diffDays(a,b){return dayNum(b)-dayNum(a);}
+function toISO(s){
+  s=String(s==null?'':s).trim();
+  if(isoValid(s))return s;
+  var m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m){var r=m[3]+'-'+pad(m[2])+'-'+pad(m[1]);return isoValid(r)?r:'';}
+  return '';
+}
+function fmtDate(s){if(!isoValid(s))return '—';var a=s.split('-');return a[2]+'/'+a[1]+'/'+a[0];}
+function toNum(v){
+  if(v===null||v===undefined)return null;
+  var s=String(v).trim();if(s==='')return null;
+  var n=parseFloat(s.replace(',','.'));return isFinite(n)?n:null;
+}
+function str(v,max){return String(v==null?'':v).trim().slice(0,max);}
+function novoId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function pct(a,b){return b>0?(a/b*100).toFixed(1).replace('.',',')+'%':'—';}
+function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+function boolDe(v){if(typeof v==='boolean')return v;var n=norm(v);return n==='sim'||n==='true'||n==='1';}
+function radioVal(name){var e=document.querySelector('input[name="'+name+'"]:checked');return e?e.value:'';}
+function chips(refs){return refs.map(function(r){return '<button type="button" class="chip" data-ref="'+esc(r)+'" title="Ver estudo '+esc(r)+'">'+esc(r)+'</button>';}).join('');}
+
+var toastTimer=null;
+function toast(msg,tipo){
+  var t=$('toast');t.textContent=msg;t.className=tipo==='bad'?'bad':'';
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.className='hidden';},tipo==='bad'?6000:3500);
+}
+
+/* ================= modelo ================= */
+function avaliar(p){
+  var faltam=[];
+  OBRIGATORIOS.forEach(function(o){var v=o[0]==='falhasSBT'?p.falhasSBT:p[o[0]];if(v==null)faltam.push(o[1]);});
+  if(!p.sbt)faltam.push('resultado do SBT');
+  var fat=FATORES.filter(function(x){return x.f(p);});
+  var n=fat.length;
+  var classe=n===0?'baixo':(n<=3?'alto':'muito_alto');
+  var hiper=p.paco2!=null&&p.paco2>45;
+  return {fatores:fat,n:n,classe:classe,hiper:hiper,faltam:faltam,completo:faltam.length===0};
+}
+function recomendar(a,p){
+  var it=[],av=[];
+  if(p.sbt==='nao')av.push('SBT não aprovado ou com desconforto respiratório: os estudos incluíram apenas pacientes aprovados no SBT. Reavalie a prontidão para extubar antes de aplicar qualquer recomendação abaixo.');
+  if(a.classe==='baixo'){
+    it.push({t:'HFNC (cânula nasal de alto fluxo) é a opção com melhor evidência em baixo risco. Oxigênio convencional é alternativa se o HFNC não estiver disponível.',refs:['R2'],tipo:'estudo'});
+    it.push({t:'VNI profilática não é recomendada em baixo risco.',refs:['R5'],tipo:'diretriz'});
+  }else if(a.classe==='alto'){
+    if(a.hiper){
+      it.push({t:'Hipercapnia ao fim do SBT: VNI preferencial; considere alternar com HFNC nos intervalos.',refs:['R3','R5'],tipo:'extrapolacao'});
+    }else{
+      it.push({t:'VNI alternada com HFNC reduziu a reintubação em relação a HFNC isolado.',refs:['R3'],tipo:'estudo'});
+      it.push({t:'HFNC isolado não foi inferior à VNI; é alternativa se a VNI não for tolerada.',refs:['R1'],tipo:'estudo'});
+    }
+  }else{
+    it.push({t:'Muito alto risco (4 ou mais fatores): VNI com umidificação ativa por 48 h foi superior ao HFNC.',refs:['R4'],tipo:'estudo'});
+  }
+  if(p.paco2==null)av.push('PaCO₂ ao fim do SBT não informada: hipercapnia não avaliada.');
+  it.push({t:'Parâmetros de VNI e HFNC (pressões, fluxo, FiO₂, duração) e a frequência de reavaliação seguem o protocolo da unidade; a ferramenta não define valores.',refs:[],tipo:'local'});
+  return {it:it,av:av};
+}
+var TIPO_LABEL={estudo:'Base em ensaio ou metanálise',diretriz:'Base em diretriz',extrapolacao:'Extrapolação da ferramenta a partir dos estudos',local:'Conduta local'};
+
+function clampN(v,min,max){var n=toNum(v);return(n==null||n<min||n>max)?null:n;}
+function coerce(o){
+  o=o||{};
+  var p={
+    id:str(o.id,40)||novoId(),
+    registro:str(o.registro,40),
+    dataExt:toISO(o.dataExt),
+    sbt:(o.sbt==='sim'||o.sbt==='nao')?o.sbt:'',
+    idade:toNum(o.idade),imc:toNum(o.imc),apache:toNum(o.apache),diasVM:toNum(o.diasVM),
+    falhasSBT:toNum(o.falhasSBT),comorb:toNum(o.comorb),paco2:toNum(o.paco2),
+    ic:boolDe(o.ic),pneumo:boolDe(o.pneumo),secrecao:boolDe(o.secrecao),via:boolDe(o.via),
+    suporte:has(SUPORTES,o.suporte)?o.suporte:'',
+    reintubacao:(o.reintubacao==='sim'||o.reintubacao==='nao')?o.reintubacao:'',
+    dataReintubacao:toISO(o.dataReintubacao),
+    criadoEm:str(o.criadoEm,40)||new Date().toISOString(),
+    atualizadoEm:str(o.atualizadoEm,40)||new Date().toISOString()
+  };
+  return calc(p);
+}
+function calc(p){var a=avaliar(p);p.nFatores=a.n;p.classe=a.classe;p.hiper=a.hiper;return p;}
+
+function validar(p){
+  var e=[];
+  if(!p.sbt)e.push(['sbt','Informe se o SBT foi aprovado.']);
+  var R=[['idade',p.idade,14,120,'Idade'],['imc',p.imc,10,80,'IMC'],['apache',p.apache,0,71,'APACHE II'],['diasVM',p.diasVM,0,365,'Dias de VM'],['falhasSBT',p.falhasSBT,0,20,'Falhas de SBT'],['comorb',p.comorb,0,20,'Comorbidades']];
+  R.forEach(function(r){
+    if(r[1]==null)e.push([r[0],'Informe '+r[4]+'.']);
+    else if(r[1]<r[2]||r[1]>r[3])e.push([r[0],r[4]+' fora da faixa plausível ('+r[2]+' a '+r[3]+').']);
+  });
+  if(p.apache!=null&&Math.floor(p.apache)!==p.apache)e.push(['apache','APACHE II deve ser inteiro.']);
+  if(p.falhasSBT!=null&&Math.floor(p.falhasSBT)!==p.falhasSBT)e.push(['falhasSBT','Informe um número inteiro.']);
+  if(p.comorb!=null&&Math.floor(p.comorb)!==p.comorb)e.push(['comorb','Informe um número inteiro.']);
+  if(p.paco2!=null&&(p.paco2<10||p.paco2>150))e.push(['paco2','PaCO₂ fora da faixa plausível (10 a 150 mmHg).']);
+  return e;
+}
+function validarRegistro(p){
+  var e=[];
+  if(!p.registro)e.push(['registro','Informe o registro hospitalar para registrar.']);
+  if(!isoValid(p.dataExt))e.push(['dataExt','Informe a data da extubação.']);
+  else if(p.dataExt>hoje())e.push(['dataExt','A data não pode ser futura.']);
+  return e;
+}
+function validarDesfecho(p){
+  var e=[];
+  if(p.reintubacao==='sim'){
+    if(!isoValid(p.dataReintubacao))e.push(['dt_dataReint','Informe a data da reintubação.']);
+    else if(isoValid(p.dataExt)&&p.dataReintubacao<p.dataExt)e.push(['dt_dataReint','A reintubação não pode ser anterior à extubação.']);
+    else if(p.dataReintubacao>hoje())e.push(['dt_dataReint','A data não pode ser futura.']);
+  }
+  return e;
+}
+function chave(p){return String(p.registro).trim().toLowerCase()+'|'+p.dataExt;}
+function diasReint(p){return(p.reintubacao==='sim'&&isoValid(p.dataReintubacao)&&isoValid(p.dataExt))?diffDays(p.dataExt,p.dataReintubacao):null;}
+
+/* ================= armazenamento ================= */
+var pacientes=[];
+var storageOk=true;
+function avisoStorage(msg){var a=$('avisoStorage');a.textContent=msg;a.classList.remove('hidden');}
+function salvar(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify({versao:1,pacientes:pacientes}));
+    if(!storageOk){storageOk=true;$('avisoStorage').classList.add('hidden');}
+  }catch(e){storageOk=false;avisoStorage('Não foi possível salvar automaticamente neste navegador (modo privado ou armazenamento cheio). Exporte o backup antes de fechar a página.');}
+}
+function carregar(){
+  try{
+    var s=localStorage.getItem(KEY);if(!s)return [];
+    var o=JSON.parse(s),lista=Array.isArray(o)?o:(o&&o.pacientes)||[],out=[];
+    lista.forEach(function(x){var p=coerce(x);if(p.registro&&isoValid(p.dataExt))out.push(p);});
+    return out;
+  }catch(e){storageOk=false;avisoStorage('Não foi possível ler os dados salvos neste navegador.');return [];}
+}
+
+/* ================= navegação ================= */
+var TABS=['avaliacao','pacientes','painel','estudos'];
+function showTab(id){
+  TABS.forEach(function(t){
+    $('tab-'+t).classList.toggle('active',t===id);
+    var b=document.querySelector('.tab[data-tab="'+t+'"]');
+    b.classList.toggle('active',t===id);b.setAttribute('aria-selected',t===id?'true':'false');
+  });
+  if(id==='painel')renderPainel();
+  window.scrollTo(0,0);
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.addEventListener('click',function(){showTab(b.dataset.tab);});});
+
+/* ================= estudos ================= */
+function renderRefs(){
+  var q=norm($('refBusca').value);
+  var lista=REFS.filter(function(r){return !q||norm(r.id+' '+r.cit+' '+r.pop+' '+r.ach+' '+r.uso).indexOf(q)>=0;});
+  $('refLista').innerHTML=lista.length?lista.map(function(r){
+    var v=r.ver==='resumo'?'<span class="pill green">conferido no resumo (PubMed)</span>':'<span class="pill mod">conferência parcial: ver texto completo</span>';
+    return '<div class="ref" id="ref_'+esc(r.id)+'"><h4>'+esc(r.id)+' '+v+'</h4><p>'+esc(r.cit)+'</p>'+
+      '<p><strong>População:</strong> '+esc(r.pop)+'</p>'+
+      '<p><strong>Achado:</strong> '+esc(r.ach)+'</p>'+
+      '<p><strong>Uso na ferramenta:</strong> '+esc(r.uso)+'</p>'+
+      (r.url?'<p><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Abrir fonte consultada</a></p>':'')+'</div>';
+  }).join(''):'<p class="small">Nenhum estudo encontrado.</p>';
+  $('tabCriterios').innerHTML='<tr><th>Critério ou conduta</th><th>Estudos</th></tr>'+CRITERIOS.map(function(c){return '<tr><td>'+esc(c[0])+'</td><td>'+chips(c[1])+'</td></tr>';}).join('');
+}
+$('refBusca').addEventListener('input',renderRefs);
+function irParaRef(id){
+  fecharDetalhe();
+  $('refBusca').value='';renderRefs();showTab('estudos');
+  var el=$('ref_'+id);
+  if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(function(){el.classList.remove('flash');},2200);}
+}
+document.addEventListener('click',function(e){
+  var c=e.target.closest&&e.target.closest('[data-ref]');
+  if(c)irParaRef(c.getAttribute('data-ref'));
+});
+
+/* ================= formulário ================= */
+var editingId=null;
+var CAMPOS=['sbt','idade','imc','apache','diasVM','falhasSBT','comorb','paco2','registro','dataExt'];
+function limparErros(){
+  CAMPOS.forEach(function(k){var el=$('err_'+k);if(el)el.textContent='';var i=$(k);if(i)i.removeAttribute('aria-invalid');});
+}
+function mostrarErros(erros){
+  limparErros();
+  erros.forEach(function(e){var el=$('err_'+e[0]);if(el)el.textContent=e[1];var i=$(e[0]);if(i)i.setAttribute('aria-invalid','true');});
+  var k=erros[0][0],alvo=k==='sbt'?$('sbt_sim'):$(k);
+  if(alvo){alvo.focus();if(alvo.scrollIntoView)alvo.scrollIntoView({block:'center'});}
+}
+function lerForm(){
+  var atual=editingId?pacientes.filter(function(x){return x.id===editingId;})[0]:null;
+  var o={id:editingId||novoId(),registro:$('registro').value,dataExt:$('dataExt').value,sbt:radioVal('sbt'),
+    idade:$('idade').value,imc:$('imc').value,apache:$('apache').value,diasVM:$('diasVM').value,
+    falhasSBT:$('falhasSBT').value,comorb:$('comorb').value,paco2:$('paco2').value,
+    ic:$('cb_ic').checked,pneumo:$('cb_pneumo').checked,secrecao:$('cb_secrecao').checked,via:$('cb_via').checked};
+  if(atual){o.suporte=atual.suporte;o.reintubacao=atual.reintubacao;o.dataReintubacao=atual.dataReintubacao;o.criadoEm=atual.criadoEm;}
+  return coerce(o);
+}
+/* ================= resumo para o prontuário ================= */
+function plano(t){return String(t).replace(/≥ ?/g,'>= ').replace(/≤ ?/g,'<= ').replace(/₂/g,'2').replace(/₂/g,'2').replace(/²/g,'2');}
+function nBR(v){return String(v).replace('.',',');}
+function podeResumir(p){return avaliar(p).completo&&validar(p).length===0;}
+function textoResumo(p){
+  var a=avaliar(p),r=recomendar(a,p),d=new Date(),L=[];
+  L.push('AVALIAÇÃO DE RISCO DE FALHA DE EXTUBAÇÃO');
+  L.push('Resumo gerado em '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' às '+pad(d.getHours())+':'+pad(d.getMinutes()));
+  if(isoValid(p.dataExt))L.push('Data da extubação: '+fmtDate(p.dataExt));
+  L.push('');
+  L.push('Teste de respiração espontânea: '+(p.sbt==='sim'?'aprovado':'NÃO aprovado ou com desconforto respiratório'));
+  L.push('Dados: idade '+nBR(p.idade)+' anos; IMC '+nBR(p.imc)+'; APACHE II '+nBR(p.apache)+'; VM '+nBR(p.diasVM)+' dia(s); falhas de SBT '+nBR(p.falhasSBT)+'; comorbidades '+nBR(p.comorb)+'; PaCO2 ao fim do SBT '+(p.paco2==null?'não informada':nBR(p.paco2)+' mmHg')+'.');
+  var cond=[['ic','insuficiência cardíaca/cardiopatia'],['pneumo','DPOC/pneumopatia'],['secrecao','tosse fraca/secreções'],['via','problema de via aérea']];
+  var nao=cond.filter(function(c){return !p[c[0]];}).map(function(c){return c[1];});
+  if(nao.length)L.push('Não assinalados: '+nao.join(', ')+'.');
+  L.push('');
+  L.push('Classificação: '+CLASSES[a.classe].nome.toUpperCase()+' ('+a.n+' fator(es))');
+  if(a.fatores.length)a.fatores.forEach(function(f){L.push('- '+f.lbl);});
+  else L.push('- Nenhum dos fatores avaliados presente');
+  if(p.paco2==null)L.push('Não avaliado: hipercapnia (PaCO2 não informada).');
+  L.push('');
+  if(p.sbt==='nao'){
+    L.push('Conduta: reavaliar a prontidão para extubação. SBT não aprovado; não há sugestão de suporte pós-extubação.');
+  }else{
+    L.push('Suporte pós-extubação sugerido pela ferramenta:');
+    r.it.forEach(function(i){L.push('- '+i.t);});
+  }
+  L.push('');
+  L.push('Ferramenta de apoio à decisão, sem validação local; contagem de fatores não é escore validado. Conduta a critério do médico responsável e do protocolo da unidade.');
+  return plano(L.join('\n'));
+}
+function copiar(texto,campo){
+  function manual(){
+    var t=campo||document.createElement('textarea'),temp=!campo,ok=false;
+    if(temp){t.value=texto;document.body.appendChild(t);}
+    t.focus();t.select();
+    try{ok=document.execCommand('copy');}catch(e){}
+    if(temp)document.body.removeChild(t);
+    toast(ok?'Resumo copiado.':'Não foi possível copiar. Selecione o texto e copie manualmente.',ok?'':'bad');
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(function(){toast('Resumo copiado.');},manual);
+  }else manual();
+}
+
+function renderResultado(){
+  var p=lerForm(),a=avaliar(p),box=$('resultado'),h='';
+  h+='<h3>Resultado</h3>';
+  if(!a.completo){
+    h+='<div class="alert warn">Para uma classificação completa, preencha: '+esc(a.faltam.join(', '))+'.'+(a.n?' Até agora há <strong>'+a.n+'</strong> fator(es) de risco.':'')+'</div>';
+    box.innerHTML=h;return;
+  }
+  var c=CLASSES[a.classe],r=recomendar(a,p);
+  h+='<div class="scorebox"><div><div class="small">Fatores de risco</div><div class="num">'+a.n+'</div></div><div><span class="pill big '+c.cls+'">'+esc(c.nome)+'</span>'+(a.hiper?'<div style="margin-top:.4rem"><span class="pill red">Hipercapnia</span></div>':'')+'</div></div>';
+  if(a.fatores.length){
+    h+='<div class="small" style="margin-bottom:.3rem">Fatores identificados:</div><ul style="margin:0 0 .8rem 1.1rem;padding:0">'+a.fatores.map(function(f){return '<li>'+esc(f.lbl)+chips(f.refs)+'</li>';}).join('')+'</ul>';
+  }else h+='<p class="small">Nenhum dos fatores de risco avaliados está presente.</p>';
+  r.av.forEach(function(x){h+='<div class="alert warn">'+esc(x)+'</div>';});
+  if(p.sbt!=='nao'){h+='<div class="small" style="margin:.6rem 0 .2rem">Suporte pós-extubação (clique nos códigos para ver os estudos):</div>';
+  r.it.forEach(function(i){h+='<div class="rec"><div class="tag">'+esc(TIPO_LABEL[i.tipo])+'</div>'+esc(i.t)+chips(i.refs)+'</div>';});}
+  h+='<h3>Resumo para o prontuário</h3>';
+  var erros=validar(p);
+  if(erros.length){h+='<div class="alert warn">Corrija antes de gerar o resumo: '+esc(erros.map(function(e){return e[1];}).join(' '))+'</div>';box.innerHTML=h;return;}
+  h+='<textarea id="resumo" readonly rows="16" aria-label="Resumo para o prontuário" style="width:100%;box-sizing:border-box;font:inherit;font-size:.9rem"></textarea><div class="btn-row"><button type="button" class="btn" id="btnCopiar">Copiar resumo</button></div>';
+  box.innerHTML=h;
+  $('resumo').value=textoResumo(p);
+  $('btnCopiar').addEventListener('click',function(){$('resumo').value=textoResumo(lerForm());copiar($('resumo').value,$('resumo'));});
+}
+function resetForm(){
+  $('extForm').reset();editingId=null;
+  $('formTitulo').textContent='Dados do paciente';
+  $('btnSalvar').textContent='Registrar paciente';
+  $('btnCancelarEdicao').classList.add('hidden');$('editBanner').classList.add('hidden');
+  limparErros();renderResultado();
+}
+function iniciarEdicao(id){
+  var p=pacientes.filter(function(x){return x.id===id;})[0];if(!p)return;
+  resetForm();editingId=id;
+  $('registro').value=p.registro;$('dataExt').value=p.dataExt;
+  if(p.sbt)$('sbt_'+p.sbt).checked=true;
+  ['idade','imc','apache','diasVM','falhasSBT','comorb','paco2'].forEach(function(k){$(k).value=p[k]==null?'':p[k];});
+  $('cb_ic').checked=p.ic;$('cb_pneumo').checked=p.pneumo;$('cb_secrecao').checked=p.secrecao;$('cb_via').checked=p.via;
+  $('formTitulo').textContent='Editar dados do paciente';
+  $('btnSalvar').textContent='Salvar alterações';
+  $('btnCancelarEdicao').classList.remove('hidden');
+  var b=$('editBanner');b.textContent='Editando o registro '+p.registro+'.';b.classList.remove('hidden');
+  renderResultado();showTab('avaliacao');
+}
+$('extForm').addEventListener('submit',function(ev){
+  ev.preventDefault();
+  var p=lerForm(),erros=validar(p).concat(validarRegistro(p));
+  var dup=pacientes.filter(function(x){return chave(x)===chave(p)&&x.id!==editingId;})[0];
+  if(dup&&p.registro&&isoValid(p.dataExt))erros.push(['registro','Já existe um registro deste paciente nesta data de extubação. Edite-o na aba Pacientes.']);
+  if(erros.length){mostrarErros(erros);toast('Verifique os campos destacados.','bad');return;}
+  limparErros();p.atualizadoEm=new Date().toISOString();
+  if(editingId){pacientes=pacientes.map(function(x){return x.id===editingId?p:x;});toast('Alterações salvas.');}
+  else{pacientes.push(p);toast('Paciente registrado: '+p.registro+' ('+CLASSES[p.classe].nome.toLowerCase()+').');}
+  salvar();resetForm();render();
+});
+$('btnLimpar').addEventListener('click',resetForm);
+$('btnCancelarEdicao').addEventListener('click',resetForm);
+$('extForm').addEventListener('input',function(e){if(e.target&&e.target.removeAttribute)e.target.removeAttribute('aria-invalid');renderResultado();});
+
+/* ================= lista ================= */
+function reintLabel(p){
+  if(p.reintubacao==='sim'){var d=diasReint(p);return '<span class="pill red">Sim'+(d!=null?' · D+'+d:'')+'</span>';}
+  if(p.reintubacao==='nao')return '<span class="pill green">Não</span>';
+  return '<span class="pill gray">Pendente</span>';
+}
+function filtrados(){
+  var q=norm($('fBusca').value),r=$('fRisco').value,s=$('fSuporte').value,f=$('fDesfecho').value,o=$('fOrdem').value;
+  var lista=pacientes.filter(function(p){
+    if(q&&norm(p.registro).indexOf(q)<0)return false;
+    if(r&&p.classe!==r)return false;
+    if(s&&p.suporte!==s)return false;
+    if(f==='reint_sim'&&p.reintubacao!=='sim')return false;
+    if(f==='reint_pend'&&p.reintubacao!=='')return false;
+    return true;
+  });
+  lista.sort(function(a,b){
+    if(o==='ext_asc')return a.dataExt<b.dataExt?-1:(a.dataExt>b.dataExt?1:0);
+    if(o==='n_desc')return b.nFatores-a.nFatores;
+    if(o==='registro')return a.registro.localeCompare(b.registro,'pt-BR',{numeric:true});
+    return a.dataExt<b.dataExt?1:(a.dataExt>b.dataExt?-1:0);
+  });
+  return lista;
+}
+function renderTabela(){
+  var lista=filtrados();
+  $('resumoLista').textContent=lista.length+' de '+pacientes.length+' paciente(s)';
+  var tb=$('tbody');
+  if(!lista.length){tb.innerHTML='<tr><td colspan="7" class="small" style="text-align:center;padding:1.2rem">'+(pacientes.length?'Nenhum paciente com esses filtros.':'Nenhum paciente registrado.')+'</td></tr>';return;}
+  tb.innerHTML=lista.map(function(p){
+    var c=CLASSES[p.classe];
+    return '<tr><td class="nw"><strong>'+esc(p.registro)+'</strong></td><td class="nw">'+fmtDate(p.dataExt)+'</td>'+
+      '<td><span class="pill '+c.cls+'">'+esc(c.nome)+'</span>'+(p.hiper?' <span class="pill red">Hipercapnia</span>':'')+'</td>'+
+      '<td>'+p.nFatores+'</td><td>'+esc(SUPORTES[p.suporte])+'</td><td>'+reintLabel(p)+'</td>'+
+      '<td class="nw"><button type="button" class="btn sm" data-abrir="'+esc(p.id)+'">Abrir</button></td></tr>';
+  }).join('');
+}
+$('tbody').addEventListener('click',function(e){var b=e.target.closest('[data-abrir]');if(b)abrirDetalhe(b.getAttribute('data-abrir'));});
+['fBusca','fRisco','fSuporte','fDesfecho','fOrdem'].forEach(function(id){$(id).addEventListener('input',renderTabela);$(id).addEventListener('change',renderTabela);});
+(function(){
+  var sel=$('fSuporte');
+  Object.keys(SUPORTES).forEach(function(k){if(k){var o=document.createElement('option');o.value=k;o.textContent=SUPORTES[k];sel.appendChild(o);}});
+})();
+
+/* ================= detalhe ================= */
+var detailId=null;
+function abrirDetalhe(id){detailId=id;renderDetalhe();$('detalhe').classList.remove('hidden');document.body.classList.add('noscroll');$('detalheBox').focus();}
+function fecharDetalhe(){detailId=null;$('detalhe').classList.add('hidden');document.body.classList.remove('noscroll');}
+function renderDetalhe(){
+  var p=pacientes.filter(function(x){return x.id===detailId;})[0];
+  if(!p){fecharDetalhe();return;}
+  var a=avaliar(p),c=CLASSES[a.classe],r=recomendar(a,p);
+  var h='<div class="modal-head"><div><h2 id="detalheTitulo" style="margin:0">'+esc(p.registro)+'</h2><div class="small">Extubação em '+fmtDate(p.dataExt)+' · SBT '+(p.sbt==='sim'?'aprovado':'não aprovado')+'</div></div><button type="button" class="x" data-act="fechar" aria-label="Fechar">&times;</button></div>';
+  h+='<div class="scorebox"><div><div class="small">Fatores de risco</div><div class="num">'+a.n+'</div></div><div><span class="pill big '+c.cls+'">'+esc(c.nome)+'</span>'+(a.hiper?'<div style="margin-top:.4rem"><span class="pill red">Hipercapnia</span></div>':'')+'</div></div>';
+  h+=a.fatores.length?'<ul style="margin:0 0 .6rem 1.1rem;padding:0">'+a.fatores.map(function(f){return '<li>'+esc(f.lbl)+chips(f.refs)+'</li>';}).join('')+'</ul>':'<p class="small">Nenhum fator de risco presente.</p>';
+  (p.sbt==='nao'?[]:r.it.slice(0,2)).forEach(function(i){h+='<div class="rec"><div class="tag">'+esc(TIPO_LABEL[i.tipo])+'</div>'+esc(i.t)+chips(i.refs)+'</div>';});
+  h+='<h3>Desfecho</h3><div class="grid">'+
+    '<div><label for="dt_sup">Suporte efetivamente usado</label><select id="dt_sup">'+Object.keys(SUPORTES).map(function(k){return '<option value="'+k+'"'+(p.suporte===k?' selected':'')+'>'+esc(k===''?'Não informado':SUPORTES[k])+'</option>';}).join('')+'</select></div>'+
+    '<div><label for="dt_reint">Reintubação</label><select id="dt_reint"><option value=""'+(p.reintubacao===''?' selected':'')+'>Pendente</option><option value="nao"'+(p.reintubacao==='nao'?' selected':'')+'>Não</option><option value="sim"'+(p.reintubacao==='sim'?' selected':'')+'>Sim</option></select></div>'+
+    '<div><label for="dt_dataReint">Data da reintubação</label><input type="date" id="dt_dataReint" value="'+esc(p.dataReintubacao)+'"><div class="err" id="err_dt_dataReint"></div></div></div>'+
+    '<button type="button" class="btn ok" data-act="salvarDesfecho">Salvar desfecho</button>';
+  h+='<div class="btn-row" style="margin-top:1.2rem">'+(podeResumir(p)?'<button type="button" class="btn ok" data-act="copiar">Copiar resumo</button>':'')+'<button type="button" class="btn" data-act="editar">Editar dados</button><button type="button" class="btn bad" data-act="excluir">Excluir paciente</button><button type="button" class="btn sec" data-act="fechar">Fechar</button></div>';
+  $('detalheBox').innerHTML=h;
+}
+$('detalheBox').addEventListener('click',function(e){
+  var btn=e.target.closest('[data-act]');if(!btn)return;
+  var act=btn.getAttribute('data-act'),p=pacientes.filter(function(x){return x.id===detailId;})[0];
+  if(act==='fechar'){fecharDetalhe();return;}
+  if(!p)return;
+  if(act==='copiar'){copiar(textoResumo(p));return;}
+  if(act==='editar'){var id=p.id;fecharDetalhe();iniciarEdicao(id);return;}
+  if(act==='excluir'){
+    if(confirm('Excluir definitivamente o paciente '+p.registro+'? Esta ação não pode ser desfeita.')){
+      pacientes=pacientes.filter(function(x){return x.id!==p.id;});salvar();fecharDetalhe();render();toast('Paciente excluído.');
+    }
+    return;
+  }
+  if(act==='salvarDesfecho'){
+    var t=coerce(JSON.parse(JSON.stringify(p)));
+    t.suporte=$('dt_sup').value;t.reintubacao=$('dt_reint').value;
+    t.dataReintubacao=t.reintubacao==='sim'?$('dt_dataReint').value:'';
+    $('err_dt_dataReint').textContent='';$('dt_dataReint').removeAttribute('aria-invalid');
+    var erros=validarDesfecho(t);
+    if(erros.length){$('err_dt_dataReint').textContent=erros[0][1];$('dt_dataReint').setAttribute('aria-invalid','true');return;}
+    p.suporte=t.suporte;p.reintubacao=t.reintubacao;p.dataReintubacao=t.dataReintubacao;p.atualizadoEm=new Date().toISOString();
+    salvar();render();renderDetalhe();toast('Desfecho salvo.');
+  }
+});
+$('detalhe').addEventListener('click',function(e){if(e.target===$('detalhe'))fecharDetalhe();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('detalhe').classList.contains('hidden'))fecharDetalhe();});
+
+/* ================= painel ================= */
+function resumo(arr){
+  var cc=arr.filter(function(p){return p.reintubacao==='sim'||p.reintubacao==='nao';});
+  var r=cc.filter(function(p){return p.reintubacao==='sim';});
+  var r72=r.filter(function(p){var d=diasReint(p);return d!=null&&d<=3;});
+  return {n:arr.length,cc:cc.length,r:r.length,r72:r72.length};
+}
+function linha(nome,r){return '<tr><td>'+nome+'</td><td>'+r.n+'</td><td>'+r.cc+'</td><td>'+r.r+'</td><td>'+pct(r.r,r.cc)+'</td><td>'+r.r72+'</td></tr>';}
+var CAB='<tr><th></th><th>n</th><th>Com desfecho</th><th>Reintubados</th><th>Taxa</th><th>Reint. até 72 h</th></tr>';
+function renderPainel(){
+  var de=$('pDe').value,ate=$('pAte').value;
+  var arr=pacientes.filter(function(p){return(!de||p.dataExt>=de)&&(!ate||p.dataExt<=ate);});
+  var box=$('painelConteudo');
+  if(!arr.length){box.innerHTML='<p class="small">Nenhum paciente no período selecionado.</p>';return;}
+  var tot=resumo(arr),pend=arr.filter(function(p){return p.reintubacao==='';}).length;
+  var hiper=arr.filter(function(p){return p.hiper;}).length;
+  var h='<div class="cards"><div class="kpi"><div class="v">'+arr.length+'</div><div class="l">extubações registradas</div></div>'+
+    '<div class="kpi"><div class="v">'+pct(arr.filter(function(p){return p.classe!=='baixo';}).length,arr.length)+'</div><div class="l">alto ou muito alto risco</div></div>'+
+    '<div class="kpi"><div class="v">'+pct(tot.r,tot.cc)+'</div><div class="l">reintubados ('+tot.r+' de '+tot.cc+' com desfecho)</div></div>'+
+    '<div class="kpi"><div class="v">'+hiper+'</div><div class="l">com hipercapnia ao fim do SBT</div></div></div>';
+  h+='<h3>Distribuição por faixa de risco</h3>';
+  ORDEM_CLASSES.forEach(function(k){
+    var n=arr.filter(function(p){return p.classe===k;}).length,w=n/arr.length*100;
+    h+='<div class="barrow"><span><span class="pill '+CLASSES[k].cls+'">'+esc(CLASSES[k].nome)+'</span></span><div class="bar"><span style="width:'+w.toFixed(1)+'%"></span></div><span>'+n+' ('+pct(n,arr.length)+')</span></div>';
+  });
+  h+='<h3>Reintubação por faixa de risco</h3><div class="tw"><table>'+CAB;
+  ORDEM_CLASSES.forEach(function(k){h+=linha('<span class="pill '+CLASSES[k].cls+'">'+esc(CLASSES[k].nome)+'</span>',resumo(arr.filter(function(p){return p.classe===k;})));});
+  h+=linha('<strong>Total</strong>',tot)+'</table></div>';
+  h+='<h3>Reintubação por suporte usado</h3><div class="tw"><table>'+CAB;
+  Object.keys(SUPORTES).forEach(function(k){h+=linha(esc(k===''?'Não informado':SUPORTES[k]),resumo(arr.filter(function(p){return p.suporte===k;})));});
+  h+='</table></div>';
+  h+='<p class="small">'+pend+' paciente(s) sem desfecho de reintubação registrado. As taxas consideram apenas pacientes com desfecho. Comparar suportes sem randomização é confundido pela indicação (pacientes mais graves recebem mais suporte): use como descrição, e não como prova de eficácia. Taxas com poucos pacientes são instáveis.</p>';
+  if(pend)h+='<button type="button" class="btn sec sm" id="btnPend">Ver pendentes na lista</button>';
+  box.innerHTML=h;
+  var bp=$('btnPend');if(bp)bp.addEventListener('click',function(){$('fDesfecho').value='reint_pend';renderTabela();showTab('pacientes');});
+}
+$('pDe').addEventListener('change',renderPainel);$('pAte').addEventListener('change',renderPainel);
+
+/* ================= CSV / JSON ================= */
+function baixar(nome,mime,texto){
+  var blob=new Blob([texto],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=nome;a.style.display='none';document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+function csvCell(v){
+  var s=String(v==null?'':v);
+  if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+  if(/[";\n\r]/.test(s))s='"'+s.replace(/"/g,'""')+'"';
+  return s;
+}
+function sn(b){return b?'Sim':'Não';}
+var CSV_COLS=[
+ ['Registro',function(p){return p.registro;}],['Data Extubação',function(p){return p.dataExt;}],
+ ['SBT aprovado',function(p){return p.sbt==='sim'?'Sim':(p.sbt==='nao'?'Não':'');}],
+ ['Idade',function(p){return p.idade;}],['IMC',function(p){return p.imc;}],['APACHE II',function(p){return p.apache;}],
+ ['Dias VM',function(p){return p.diasVM;}],['Falhas SBT',function(p){return p.falhasSBT;}],['Comorbidades',function(p){return p.comorb;}],
+ ['PaCO2',function(p){return p.paco2;}],
+ ['Cardiopatia',function(p){return sn(p.ic);}],['Pneumopatia',function(p){return sn(p.pneumo);}],
+ ['Secreção/tosse',function(p){return sn(p.secrecao);}],['Via aérea',function(p){return sn(p.via);}],
+ ['Nº fatores',function(p){return p.nFatores;}],['Risco',function(p){return CLASSES[p.classe].nome;}],['Hipercapnia',function(p){return sn(p.hiper);}],
+ ['Suporte usado',function(p){return p.suporte?SUPORTES[p.suporte]:'';}],
+ ['Reintubação',function(p){return p.reintubacao==='sim'?'Sim':(p.reintubacao==='nao'?'Não':'');}],
+ ['Data Reintubação',function(p){return p.dataReintubacao;}]
+];
+function exportarCSV(){
+  if(!pacientes.length){toast('Não há pacientes para exportar.','bad');return;}
+  var linhas=[CSV_COLS.map(function(c){return csvCell(c[0]);}).join(';')];
+  pacientes.forEach(function(p){linhas.push(CSV_COLS.map(function(c){return csvCell(c[1](p));}).join(';'));});
+  baixar('extubacao_'+hoje()+'.csv','text/csv;charset=utf-8','﻿'+linhas.join('\r\n')+'\r\n');
+  toast('CSV exportado ('+pacientes.length+' paciente(s)).');
+}
+function exportarJSON(){
+  if(!pacientes.length){toast('Não há dados para o backup.','bad');return;}
+  baixar('extubacao_backup_'+hoje()+'.json','application/json',JSON.stringify({app:'extubacao',versao:1,exportadoEm:new Date().toISOString(),pacientes:pacientes},null,1));
+  toast('Backup exportado.');
+}
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  var first=text.split(/\r?\n/)[0]||'';
+  var delim=(first.split(';').length>first.split(',').length)?';':',';
+  var rows=[],row=[],f='',q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;
+    else if(c===delim){row.push(f);f='';}
+    else if(c==='\n'){row.push(f);rows.push(row);row=[];f='';}
+    else if(c==='\r'){}
+    else f+=c;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row);}
+  return rows.filter(function(r){return r.some(function(x){return String(x).trim()!=='';});});
+}
+var SUP_POR_LABEL={};Object.keys(SUPORTES).forEach(function(k){if(k)SUP_POR_LABEL[norm(SUPORTES[k])]=k;});
+function candidatosDeCSV(texto){
+  var rows=parseCSV(texto);
+  if(rows.length<2)throw new Error('O arquivo não tem linhas de dados.');
+  var H=rows[0].map(norm);
+  function idx(n){return H.indexOf(n);}
+  if(idx('registro')<0||idx('data extubacao')<0)throw new Error('Arquivo não reconhecido: faltam as colunas Registro e Data Extubação.');
+  var out=[];
+  for(var i=1;i<rows.length;i++){
+    var r=rows[i];
+    var g=function(n){var k=idx(n);return k>=0&&k<r.length?String(r[k]).trim().replace(/^'(?=[=+\-@\t\r])/,''):'';};
+    var sb=norm(g('sbt aprovado')),rn=norm(g('reintubacao'));
+    var o={registro:g('registro'),dataExt:g('data extubacao'),sbt:sb==='sim'?'sim':(sb==='nao'?'nao':''),
+      idade:g('idade'),imc:g('imc'),apache:g('apache ii'),diasVM:g('dias vm'),falhasSBT:g('falhas sbt'),comorb:g('comorbidades'),paco2:g('paco2'),
+      ic:g('cardiopatia'),pneumo:g('pneumopatia'),secrecao:g('secrecao tosse'),via:g('via aerea'),
+      suporte:SUP_POR_LABEL[norm(g('suporte usado'))]||'',reintubacao:rn==='sim'?'sim':(rn==='nao'?'nao':''),dataReintubacao:g('data reintubacao')};
+    out.push({linha:i+1,p:coerce(o)});
+  }
+  return out;
+}
+function mesclar(cands){
+  var add=0,dup=0,inv=[];
+  var chaves={};pacientes.forEach(function(p){chaves[chave(p)]=true;});
+  cands.forEach(function(c){
+    var p=c.p,e=validar(p).concat(validarRegistro(p));
+    if(e.length){inv.push('linha '+c.linha+': '+e[0][1]);return;}
+    var k=chave(p);
+    if(chaves[k]){dup++;return;}
+    if(pacientes.some(function(x){return x.id===p.id;}))p.id=novoId();
+    chaves[k]=true;pacientes.push(p);add++;
+  });
+  if(add){salvar();render();}
+  var m=$('importMsg'),txt='Importados: '+add+' · ignorados por repetição: '+dup+' · inválidos: '+inv.length+'.';
+  if(inv.length)txt+=' Primeiros problemas: '+inv.slice(0,5).join(' | ');
+  m.textContent=txt;m.classList.remove('hidden');
+  toast(add?'Importação concluída: '+add+' paciente(s).':'Nenhum paciente novo importado.',add?'':'bad');
+}
+function lerArquivo(input,fn){
+  var file=input.files&&input.files[0];if(!file)return;
+  var rd=new FileReader();
+  rd.onload=function(){try{fn(String(rd.result));}catch(err){toast('Erro ao importar: '+err.message,'bad');}input.value='';};
+  rd.onerror=function(){toast('Não foi possível ler o arquivo.','bad');input.value='';};
+  rd.readAsText(file);
+}
+$('btnCsv').addEventListener('click',exportarCSV);
+$('btnJson').addEventListener('click',exportarJSON);
+$('fileCsv').addEventListener('change',function(){lerArquivo($('fileCsv'),function(t){mesclar(candidatosDeCSV(t));});});
+$('fileJson').addEventListener('change',function(){
+  lerArquivo($('fileJson'),function(t){
+    var o=JSON.parse(t),lista=Array.isArray(o)?o:(o&&o.pacientes);
+    if(!Array.isArray(lista))throw new Error('Arquivo de backup não reconhecido.');
+    mesclar(lista.map(function(x,i){return{linha:i+1,p:coerce(x)};}));
+  });
+});
+$('btnApagar').addEventListener('click',function(){
+  if(!pacientes.length){toast('Não há dados para apagar.','bad');return;}
+  if(confirm('Apagar TODOS os '+pacientes.length+' paciente(s) deste navegador? Exporte um backup antes. Esta ação não pode ser desfeita.')){
+    pacientes=[];salvar();render();toast('Todos os dados foram apagados.');
+  }
+});
+
+/* ================= início ================= */
+function render(){
+  $('contPac').textContent=pacientes.length;
+  renderTabela();
+  if($('tab-painel').classList.contains('active'))renderPainel();
+}
+pacientes=carregar();
+renderRefs();renderResultado();render();
+})();
+</script>
+</body>
+</html>
